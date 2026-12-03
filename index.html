@@ -157,7 +157,7 @@
   <div id="fail" class="card result hidden">
     <div class="icon">⚠️</div>
     <h2>제출에 실패했습니다</h2>
-    <p>네트워크 상태를 확인한 뒤 다시 시도해주세요.</p>
+    <p id="fail-msg">네트워크 상태를 확인한 뒤 다시 시도해주세요.</p>
     <br>
     <button id="retry-btn" type="button">다시 시도</button>
   </div>
@@ -233,6 +233,15 @@
         document.getElementById("done").classList.remove("hidden");
       } catch (err) {
         console.error(err);
+        const msg = String(err && err.message || "");
+        const failMsg = document.getElementById("fail-msg");
+        if (/activat/i.test(msg)) {
+          failMsg.textContent = "메일 수신 활성화가 아직 되지 않았습니다. 담당자 메일함(" + RECEIVER_EMAIL + ")의 'Activate Form' 메일을 확인해 활성화한 뒤 다시 제출해주세요.";
+        } else if (msg && msg !== "fail" && !/fetch|network/i.test(msg)) {
+          failMsg.textContent = "오류: " + msg;
+        } else {
+          failMsg.textContent = "네트워크 상태를 확인한 뒤 다시 시도해주세요.";
+        }
         document.getElementById("form-wrap").classList.add("hidden");
         document.getElementById("fail").classList.remove("hidden");
       } finally {
