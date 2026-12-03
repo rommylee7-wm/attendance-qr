@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>참석 확인</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --main: #1f4fd8;
+    --main-dark: #163aa3;
+    --bg: #f4f6fb;
+    --text: #1d2433;
+    --sub: #5b6476;
+    --line: #d7dce7;
+    --error: #d93636;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .hidden { display: none !important; }
+
+  /* ===== 강연장 화면(QR) ===== */
+  #display {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4vh;
+    padding: 4vh 4vw;
+    text-align: center;
+  }
+  #display h1 {
+    font-size: clamp(28px, 4.2vw, 64px);
+    font-weight: 800;
+    line-height: 1.35;
+    word-break: keep-all;
+  }
+  #display h1 em { font-style: normal; color: var(--main); }
+  .qr-box {
+    background: #fff;
+    padding: 3vh;
+    border-radius: 24px;
+    box-shadow: 0 10px 40px rgba(31, 79, 216, 0.15);
+  }
+  #qrcode img, #qrcode canvas { display: block; width: min(52vh, 70vw) !important; height: auto !important; }
+  #display .notice {
+    font-size: clamp(16px, 1.8vw, 28px);
+    color: var(--sub);
+    word-break: keep-all;
+  }
+  .warn {
+    max-width: 720px;
+    background: #fff4e5;
+    border: 1px solid #f0b46b;
+    color: #8a4b00;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ===== 휴대폰 화면(입력 폼) ===== */
+  #form-page {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+  #form-page h1 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+  #form-page .lead { color: var(--sub); font-size: 15px; margin-bottom: 28px; line-height: 1.5; }
+  .card {
+    background: #fff;
+    border-radius: 18px;
+    padding: 24px 20px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  }
+  .field { margin-bottom: 20px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 8px; font-size: 16px; }
+  .field input {
+    width: 100%;
+    font-size: 18px;
+    padding: 14px 16px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .field input:focus { border-color: var(--main); }
+  .field .hint { font-size: 13px; color: var(--sub); margin-top: 6px; }
+  .field .err { font-size: 13px; color: var(--error); margin-top: 6px; }
+  button {
+    width: 100%;
+    font-size: 18px;
+    font-weight: 700;
+    padding: 16px;
+    border: none;
+    border-radius: 12px;
+    background: var(--main);
+    color: #fff;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  button:hover:not(:disabled) { background: var(--main-dark); }
+  button:disabled { background: #aab4cc; cursor: not-allowed; }
+  .footer-note { text-align: center; font-size: 13px; color: var(--sub); margin-top: 20px; line-height: 1.5; }
+  .result { text-align: center; padding: 40px 10px; }
+  .result .icon { font-size: 56px; margin-bottom: 16px; }
+  .result h2 { font-size: 22px; margin-bottom: 8px; }
+  .result p { color: var(--sub); line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- 강연장에 띄우는 QR 화면 -->
+<section id="display" class="hidden">
+  <h1>QR코드를 촬영해<br><em>성함과 전화번호</em>를 제출해주세요</h1>
+  <div class="qr-box"><div id="qrcode"></div></div>
+  <p class="notice">참석 확인 용도로만 사용되며, 확인 후 파기됩니다.</p>
+  <div id="local-warn" class="warn hidden">
+    지금은 내 컴퓨터의 파일로 열려 있어 휴대폰에서 QR을 찍어도 열리지 않습니다.<br>
+    이 파일을 웹에 올린 뒤 그 주소로 여세요. (또는 파일 안의 <b>FORM_URL</b>에 올린 주소를 적으세요.)
+  </div>
+</section>
+
+<!-- QR을 찍으면 열리는 입력 폼 -->
+<section id="form-page" class="hidden">
+  <div id="form-wrap">
+    <h1>참석 확인</h1>
+    <p class="lead">성함과 전화번호를 입력한 뒤 제출 버튼을 눌러주세요.</p>
+    <form id="attend-form" class="card" novalidate>
+      <div class="field">
+        <label for="name">성함</label>
+        <input id="name" name="name" type="text" autocomplete="name" placeholder="홍길동" required>
+      </div>
+      <div class="field">
+        <label for="phone">전화번호</label>
+        <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="01012345678" maxlength="11" required>
+        <p class="hint">'-' 없이 숫자만 입력해주세요.</p>
+        <p id="phone-err" class="err hidden">전화번호를 숫자 10~11자리로 입력해주세요.</p>
+      </div>
+      <button id="submit-btn" type="submit" disabled>제출</button>
+    </form>
+    <p class="footer-note">참석 확인 용도로만 사용되며, 확인 후 파기됩니다.</p>
+  </div>
+
+  <div id="done" class="card result hidden">
+    <div class="icon">✅</div>
+    <h2>참석 확인이 완료되었습니다</h2>
+    <p><span id="done-name"></span>님, 감사합니다.</p>
+  </div>
+
+  <div id="fail" class="card result hidden">
+    <div class="icon">⚠️</div>
+    <h2>제출에 실패했습니다</h2>
+    <p>네트워크 상태를 확인한 뒤 다시 시도해주세요.</p>
+    <br>
+    <button id="retry-btn" type="button">다시 시도</button>
+  </div>
+</section>
+
+<script>
+  // ===== 설정 =====
+  const RECEIVER_EMAIL = "ilyoung1.lee@mirae-n.com";
+  // 폼 페이지 주소를 직접 지정하려면 여기에 적으세요. 비워두면 이 페이지 주소 + "?form" 을 사용합니다.
+  const FORM_URL = "";
+
+  const params = new URLSearchParams(location.search);
+  const isForm = params.has("form");
+
+  if (!isForm) {
+    // ----- QR 화면 -----
+    document.getElementById("display").classList.remove("hidden");
+    const url = FORM_URL || (location.origin + location.pathname + "?form");
+    new QRCode(document.getElementById("qrcode"), {
+      text: url,
+      width: 600,
+      height: 600,
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    if (!FORM_URL && location.protocol === "file:") {
+      document.getElementById("local-warn").classList.remove("hidden");
+    }
+  } else {
+    // ----- 입력 폼 -----
+    document.getElementById("form-page").classList.remove("hidden");
+    const form = document.getElementById("attend-form");
+    const nameEl = document.getElementById("name");
+    const phoneEl = document.getElementById("phone");
+    const btn = document.getElementById("submit-btn");
+    const phoneErr = document.getElementById("phone-err");
+
+    const phoneOk = () => /^\d{10,11}$/.test(phoneEl.value);
+    const refresh = () => {
+      btn.disabled = !(nameEl.value.trim() && phoneEl.value);
+    };
+
+    phoneEl.addEventListener("input", () => {
+      phoneEl.value = phoneEl.value.replace(/\D/g, "").slice(0, 11);
+      if (phoneOk()) phoneErr.classList.add("hidden");
+      refresh();
+    });
+    nameEl.addEventListener("input", refresh);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = nameEl.value.trim();
+      const phone = phoneEl.value;
+      if (!name || !phone) return;
+      if (!phoneOk()) { phoneErr.classList.remove("hidden"); phoneEl.focus(); return; }
+
+      btn.disabled = true;
+      btn.textContent = "제출 중...";
+      try {
+        const res = await fetch("https://formsubmit.co/ajax/" + RECEIVER_EMAIL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({
+            _subject: "참석 완료 - " + name,
+            _template: "box",
+            _captcha: "false",
+            "내용": "참석자: " + name + ", 전화번호: " + phone
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || String(data.success) === "false") throw new Error(data.message || "fail");
+        document.getElementById("form-wrap").classList.add("hidden");
+        document.getElementById("done-name").textContent = name;
+        document.getElementById("done").classList.remove("hidden");
+      } catch (err) {
+        console.error(err);
+        document.getElementById("form-wrap").classList.add("hidden");
+        document.getElementById("fail").classList.remove("hidden");
+      } finally {
+        btn.textContent = "제출";
+        refresh();
+      }
+    });
+
+    document.getElementById("retry-btn").addEventListener("click", () => {
+      document.getElementById("fail").classList.add("hidden");
+      document.getElementById("form-wrap").classList.remove("hidden");
+    });
+  }
+</script>
+</body>
+</html>
